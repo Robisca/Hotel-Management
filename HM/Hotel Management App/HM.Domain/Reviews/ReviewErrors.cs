@@ -1,4 +1,5 @@
 ﻿using HM.Domain.Abstractions;
+using HM.Domain.Reviews.Entities;
 
 namespace HM.Domain.Reviews;
 
@@ -15,4 +16,7 @@ public static class ReviewErrors
 
     public static readonly Error BookingStatusNeedsToBeCompleted = new("Review.BookingStatusNeedsToBeCompleted",
         "To post a review the booking needs to be completed.");
+
+    public static readonly Error InvalidRating = new("Review.InvalidRating",
+        $"The rating must be between {RoomReview.MinRating} and {RoomReview.MaxRating}.");
 }

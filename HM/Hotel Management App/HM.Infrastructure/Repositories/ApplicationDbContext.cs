@@ -30,6 +30,8 @@ public sealed class ApplicationDbContext : DbContext, IUnitOfWork, IApplicationD
     {
         // Publish domain events BEFORE saving changes to ensure atomicity
         // Note: This assumes handlers use the same DbContext instance and don't call SaveChangesAsync themselves
+        // Entities added in this unit of work are not in the database yet, so handlers' queries don't return them
+        // unless the repository adds them from the change tracker (see ReviewRepository.GetRoomReviews).
         await PublishDomainEventsAsync();
 
         var result = await base.SaveChangesAsync(cancellationToken);

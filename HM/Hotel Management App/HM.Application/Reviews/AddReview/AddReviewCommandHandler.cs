@@ -37,23 +37,29 @@ internal sealed class AddReviewCommandHandler : ICommandHandler<AddReviewCommand
         if (room == null)
             return Result.Failure(RoomErrors.NotFound);
 
-        var lastBookings = await _context.Bookings.OrderByDescending(b => b.Duration.End)
-            .FirstOrDefaultAsync(cancellationToken);
+        // Only this user's bookings of this room count: other guests' stays say nothing about this user.
+        var bookingStatuses = await _context.Bookings
+            .Where(b => b.UserId == request.UserId && b.RoomId == request.RoomId)
+            .Select(b => b.Status)
+            .ToListAsync(cancellationToken);
 
-        if (lastBookings == null)
+        if (bookingStatuses.Count == 0)
             return Result.Failure(ReviewErrors.NotBeenInRoom);
 
-        if (lastBookings.Status != BookingStatus.Completed)
+        // One completed stay is enough, even if the user has booked the room again since.
+        if (!bookingStatuses.Contains(BookingStatus.Completed))
             return Result.Failure(ReviewErrors.BookingStatusNeedsToBeCompleted);
 
-        var review = RoomReview.Create(
+        var reviewResult = RoomReview.Create(
             request.RoomId,
             request.UserId,
             request.Comment,
             request.Rating,
             _time.NowUtc);
+        if (reviewResult.IsFailure)
+            return Result.Failure(reviewResult.Error);
 
-        _reviewRepository.AddReview(review, cancellationToken);
+        _reviewRepository.AddReview(reviewResult.Value, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

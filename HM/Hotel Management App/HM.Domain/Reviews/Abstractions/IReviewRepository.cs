@@ -8,7 +8,10 @@ namespace HM.Domain.Reviews.Abstractions;
 /// </summary>
 public interface IReviewRepository
 {
-    /// <summary>Retrieves all reviews for a specific room.</summary>
+    /// <summary>
+    ///     Retrieves all reviews for a specific room, including reviews added in the current unit of work
+    ///     that are not saved yet.
+    /// </summary>
     Task<Result<List<RoomReview>>> GetRoomReviews(Guid roomId, CancellationToken cancellationToken = default);
 
     /// <summary>Retrieves a single review by ID.</summary>

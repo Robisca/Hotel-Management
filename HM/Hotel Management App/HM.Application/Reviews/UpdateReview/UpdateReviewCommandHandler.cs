@@ -25,7 +25,9 @@ internal sealed class UpdateReviewCommandHandler : ICommandHandler<UpdateReviewC
 
         var review = reviewResult.Value;
 
-        review.Update(request.Rating, request.Comment, _time.NowUtc);
+        var updateResult = review.Update(request.Rating, request.Comment, _time.NowUtc);
+        if (updateResult.IsFailure)
+            return updateResult;
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

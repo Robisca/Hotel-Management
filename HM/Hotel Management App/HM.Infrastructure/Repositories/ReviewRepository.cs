@@ -30,6 +30,15 @@ public sealed class ReviewRepository : IReviewRepository
             .Where(r => r.RoomId == roomId)
             .ToListAsync(cancellationToken);
 
+        // Domain events are published before the changes are saved (see ApplicationDbContext.SaveChangesAsync),
+        // so a review added in this unit of work is not in the database yet and the query above misses it.
+        // The room rating is recalculated from this list in that window, so the new review must be included.
+        // (Modified reviews need nothing: the query returns the tracked instances with their new values.)
+        var addedReviews = _dbContext.ChangeTracker.Entries<RoomReview>()
+            .Where(entry => entry.State == EntityState.Added && entry.Entity.RoomId == roomId)
+            .Select(entry => entry.Entity);
+        reviews.AddRange(addedReviews);
+
         return Result.Success(reviews);
     }
 

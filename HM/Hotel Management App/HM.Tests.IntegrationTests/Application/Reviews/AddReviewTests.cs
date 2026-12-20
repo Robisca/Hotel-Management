@@ -4,6 +4,7 @@ using HM.Application.Bookings.CheckInGuest;
 using HM.Application.Bookings.CheckOutGuest;
 using HM.Application.Reviews.AddReview;
 using HM.Application.Rooms.AddRoom;
+using HM.Application.Rooms.FinishMaintenance;
 using HM.Application.Users.AddUser;
 using HM.Domain.Reviews;
 using HM.Domain.Reviews.Value_Objects;
@@ -115,5 +116,57 @@ public class AddReviewTests : BaseIntegrationTest
         // Assert
         result.IsFailure.Should().BeTrue();
         result.Error.Should().Be(ReviewErrors.BookingStatusNeedsToBeCompleted);
+    }
+
+    [Fact]
+    public async Task Should_IncludeNewReview_InRoomRating()
+    {
+        // Arrange: two guests, each with a completed stay in the same room (on consecutive nights).
+        await Sender.Send(new AddRoomCommand(
+            RoomType.Single,
+            new RoomLocation(6, 603),
+            new List<Feature>(),
+            new Money(80, Currency.Usd)));
+        var room = await DbContext.Rooms.FirstAsync(r => r.Location.RoomNumber == 603);
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var firstGuestId = await AddGuestWithCompletedStay(room.Id, "first@test.com", "111000111", today);
+        await Sender.Send(new FinishMaintenanceCommand(room.Id));
+        var secondGuestId = await AddGuestWithCompletedStay(room.Id, "second@test.com", "111000222", today.AddDays(1));
+
+        // Act + Assert: after each review, the saved rating already counts it.
+        var firstResult = await Sender.Send(
+            new AddReviewCommand(room.Id, firstGuestId, new Comment("Good", "Nice room"), 4));
+        firstResult.ShouldBeSuccess();
+        (await GetSavedRating(room.Id)).Should().Be(new RatingSummary(room.Id, 4f, 1));
+
+        var secondResult = await Sender.Send(
+            new AddReviewCommand(room.Id, secondGuestId, new Comment("Meh", "Noisy"), 2));
+        secondResult.ShouldBeSuccess();
+        (await GetSavedRating(room.Id)).Should().Be(new RatingSummary(room.Id, 3f, 2));
+    }
+
+    private async Task<Guid> AddGuestWithCompletedStay(Guid roomId, string email, string phone, DateOnly checkIn)
+    {
+        var userResult = await Sender.Send(
+            new AddUserCommand("Guest", "Reviewer", phone, "+1", email, new DateOnly(1990, 1, 1)));
+        userResult.ShouldBeSuccess();
+
+        var bookingResult = await Sender.Send(
+            new AddBookingCommand(userResult.Value, checkIn, checkIn.AddDays(1), roomId));
+        bookingResult.ShouldBeSuccess();
+
+        (await Sender.Send(new CheckInGuestCommand(bookingResult.Value))).ShouldBeSuccess();
+        (await Sender.Send(new CheckOutGuestCommand(bookingResult.Value))).ShouldBeSuccess();
+
+        return userResult.Value;
+    }
+
+    /// <summary>Reads the room rating from the database, not from the tracked room instance.</summary>
+    private async Task<RatingSummary> GetSavedRating(Guid roomId)
+    {
+        DbContext.ChangeTracker.Clear();
+        var room = await DbContext.Rooms.AsNoTracking().FirstAsync(r => r.Id == roomId);
+        return room.Rating;
     }
 }

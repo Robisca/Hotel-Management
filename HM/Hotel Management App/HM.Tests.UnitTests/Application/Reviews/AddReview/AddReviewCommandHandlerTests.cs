@@ -175,4 +175,148 @@ public class AddReviewCommandHandlerTests
         // Assert
         result.Error.Should().Be(ReviewErrors.BookingStatusNeedsToBeCompleted);
     }
+
+    [Fact]
+    public async Task Handle_Should_ReturnFailure_When_OnlyAnotherUserStayedInRoom()
+    {
+        // Arrange
+        var user = CreateUser();
+        var otherUser = CreateUser();
+        var room = CreateRoom(101);
+        SetupContext([user, otherUser], [room], [CreateCompletedBooking(room.Id, otherUser.Id)]);
+
+        var command = new AddReviewCommand(room.Id, user.Id, new Comment("T", "C"), 5);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Error.Should().Be(ReviewErrors.NotBeenInRoom);
+        VerifyNothingSaved();
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnFailure_When_UserOnlyStayedInAnotherRoom()
+    {
+        // Arrange
+        var user = CreateUser();
+        var room = CreateRoom(101);
+        var otherRoom = CreateRoom(102);
+        SetupContext([user], [room, otherRoom], [CreateCompletedBooking(otherRoom.Id, user.Id)]);
+
+        var command = new AddReviewCommand(room.Id, user.Id, new Comment("T", "C"), 5);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Error.Should().Be(ReviewErrors.NotBeenInRoom);
+        VerifyNothingSaved();
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnSuccess_When_AnotherUserHasNewerUncompletedBookingForRoom()
+    {
+        // Arrange
+        var user = CreateUser();
+        var otherUser = CreateUser();
+        var room = CreateRoom(101);
+        SetupContext([user, otherUser], [room],
+        [
+            CreateCompletedBooking(room.Id, user.Id),
+            CreateReservedBooking(room.Id, otherUser.Id, 10)
+        ]);
+
+        var command = new AddReviewCommand(room.Id, user.Id, new Comment("T", "C"), 5);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        _reviewRepositoryMock.Verify(x => x.AddReview(It.IsAny<RoomReview>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnSuccess_When_UserHasCompletedStayAndNewerBookingForRoom()
+    {
+        // Arrange
+        var user = CreateUser();
+        var room = CreateRoom(101);
+        SetupContext([user], [room],
+        [
+            CreateCompletedBooking(room.Id, user.Id),
+            CreateReservedBooking(room.Id, user.Id, 10)
+        ]);
+
+        var command = new AddReviewCommand(room.Id, user.Id, new Comment("T", "C"), 5);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task Handle_Should_ReturnFailure_When_RatingIsOutOfRange(int rating)
+    {
+        // Arrange
+        var user = CreateUser();
+        var room = CreateRoom(101);
+        SetupContext([user], [room], [CreateCompletedBooking(room.Id, user.Id)]);
+
+        var command = new AddReviewCommand(room.Id, user.Id, new Comment("T", "C"), rating);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Error.Should().Be(ReviewErrors.InvalidRating);
+        VerifyNothingSaved();
+    }
+
+    private static User CreateUser()
+    {
+        return User.Create(TestName, TestContactInfo, TestDateOfBirth, DateOnly.FromDateTime(DateTime.Today)).Value;
+    }
+
+    private static Room CreateRoom(int roomNumber)
+    {
+        return Room.Create(RoomType.Single, new RoomLocation(1, roomNumber), new List<Feature>(),
+            new Money(10, Currency.Usd)).Value;
+    }
+
+    private static Booking CreateReservedBooking(Guid roomId, Guid userId, int startsInDays)
+    {
+        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(startsInDays);
+        return Booking.Reserve(roomId, userId, DateRange.Create(start, start.AddDays(1)).Value, DateTime.UtcNow,
+            new Money(100, Currency.Usd)).Value;
+    }
+
+    private static Booking CreateCompletedBooking(Guid roomId, Guid userId)
+    {
+        var booking = CreateReservedBooking(roomId, userId, 0);
+        booking.CheckIn(DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        booking.CheckOut(DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        return booking;
+    }
+
+    private void SetupContext(List<User> users, List<Room> rooms, List<Booking> bookings)
+    {
+        _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _contextMock.Setup(c => c.Users).Returns(MockDbSetHelper.GetQueryableMockDbSet(users));
+        _contextMock.Setup(c => c.Rooms).Returns(MockDbSetHelper.GetQueryableMockDbSet(rooms));
+        _contextMock.Setup(c => c.Bookings).Returns(MockDbSetHelper.GetQueryableMockDbSet(bookings));
+    }
+
+    private void VerifyNothingSaved()
+    {
+        _reviewRepositoryMock.Verify(x => x.AddReview(It.IsAny<RoomReview>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
 }

@@ -9,6 +9,12 @@ namespace HM.Domain.Reviews.Entities;
 /// </summary>
 public sealed class RoomReview : Entity
 {
+    /// <summary>The lowest rating a review can give.</summary>
+    public const int MinRating = 1;
+
+    /// <summary>The highest rating a review can give.</summary>
+    public const int MaxRating = 5;
+
     private RoomReview(Guid id, Guid roomId, Guid userId, Comment comment, int rating, DateTime createdAtUtc) : base(id)
     {
         RoomId = roomId;
@@ -48,11 +54,17 @@ public sealed class RoomReview : Entity
     /// <param name="roomId">The ID of the room.</param>
     /// <param name="userId">The ID of the author.</param>
     /// <param name="comment">The review content.</param>
-    /// <param name="rating">The numeric rating.</param>
+    /// <param name="rating">The numeric rating, between <see cref="MinRating" /> and <see cref="MaxRating" />.</param>
     /// <param name="createdAtUtc">Creation timestamp.</param>
-    /// <returns>The newly created RoomReview.</returns>
-    public static RoomReview Create(Guid roomId, Guid userId, Comment comment, int rating, DateTime createdAtUtc)
+    /// <returns>
+    ///     The newly created RoomReview, or <see cref="ReviewErrors.InvalidRating" /> if the rating is out of range.
+    /// </returns>
+    public static Result<RoomReview> Create(Guid roomId, Guid userId, Comment comment, int rating,
+        DateTime createdAtUtc)
     {
+        if (!IsValidRating(rating))
+            return Result.Failure<RoomReview>(ReviewErrors.InvalidRating);
+
         var review = new RoomReview(Guid.NewGuid(),
             roomId,
             userId,
@@ -62,21 +74,35 @@ public sealed class RoomReview : Entity
 
         review.RaiseDomainEvent(new ReviewCreatedDomainEvent(review.Id, review.RoomId));
 
-        return review;
+        return Result.Success(review);
     }
 
     /// <summary>
     ///     Updates the review content and rating.
     /// </summary>
-    /// <param name="rating">The new rating.</param>
+    /// <param name="rating">The new rating, between <see cref="MinRating" /> and <see cref="MaxRating" />.</param>
     /// <param name="comment">The new comment content.</param>
     /// <param name="updatedAtUtc">Update timestamp.</param>
-    public void Update(int rating, Comment comment, DateTime updatedAtUtc)
+    /// <returns>
+    ///     Success, or <see cref="ReviewErrors.InvalidRating" /> if the rating is out of range, in which case the
+    ///     review is left unchanged.
+    /// </returns>
+    public Result Update(int rating, Comment comment, DateTime updatedAtUtc)
     {
+        if (!IsValidRating(rating))
+            return Result.Failure(ReviewErrors.InvalidRating);
+
         Rating = rating;
         Comment = comment;
         UpdatedAtUtc = updatedAtUtc;
 
         RaiseDomainEvent(new ReviewUpdatedDomainEvent(Id, RoomId));
+
+        return Result.Success();
+    }
+
+    private static bool IsValidRating(int rating)
+    {
+        return rating is >= MinRating and <= MaxRating;
     }
 }

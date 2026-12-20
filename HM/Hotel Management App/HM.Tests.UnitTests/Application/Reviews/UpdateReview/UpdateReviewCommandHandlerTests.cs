@@ -41,7 +41,7 @@ public class UpdateReviewCommandHandlerTests
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
 
         var review = RoomReview.Create(Guid.NewGuid(), Guid.NewGuid(), new Comment("Old", "Old"), 3,
-            DateTime.UtcNow.AddDays(-1));
+            DateTime.UtcNow.AddDays(-1)).Value;
 
         _reviewRepositoryMock
             .Setup(x => x.GetReview(command.ReviewId, It.IsAny<CancellationToken>()))
@@ -57,6 +57,30 @@ public class UpdateReviewCommandHandlerTests
         review.Comment.Title.Should().Be("Updated Title");
 
         _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public async Task Handle_Should_ReturnFailure_When_RatingIsOutOfRange(int rating)
+    {
+        // Arrange
+        var command = new UpdateReviewCommand(Guid.NewGuid(), rating, new Comment("Updated", "Updated"));
+
+        var review = RoomReview.Create(Guid.NewGuid(), Guid.NewGuid(), new Comment("Old", "Old"), 3,
+            DateTime.UtcNow.AddDays(-1)).Value;
+
+        _reviewRepositoryMock
+            .Setup(x => x.GetReview(command.ReviewId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(review));
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.Error.Should().Be(ReviewErrors.InvalidRating);
+        review.Rating.Should().Be(3);
+        _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

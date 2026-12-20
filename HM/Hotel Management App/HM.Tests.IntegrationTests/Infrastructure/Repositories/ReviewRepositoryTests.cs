@@ -24,7 +24,7 @@ public class ReviewRepositoryTests : BaseIntegrationTest
             Guid.NewGuid(),
             new Comment("Repo", "Test"),
             5,
-            DateTime.UtcNow);
+            DateTime.UtcNow).Value;
 
         // Act
         _reviewRepository.AddReview(review);
@@ -41,8 +41,8 @@ public class ReviewRepositoryTests : BaseIntegrationTest
     {
         // Arrange
         var roomId = Guid.NewGuid();
-        var review1 = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("R1", "C1"), 4, DateTime.UtcNow);
-        var review2 = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("R2", "C2"), 5, DateTime.UtcNow);
+        var review1 = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("R1", "C1"), 4, DateTime.UtcNow).Value;
+        var review2 = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("R2", "C2"), 5, DateTime.UtcNow).Value;
 
         _reviewRepository.AddReview(review1);
         _reviewRepository.AddReview(review2);
@@ -57,11 +57,34 @@ public class ReviewRepositoryTests : BaseIntegrationTest
     }
 
     [Fact]
+    public async Task GetRoomReviews_ShouldIncludeReviewsAddedButNotSavedYet()
+    {
+        // Arrange
+        var roomId = Guid.NewGuid();
+        var saved = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("S", "C"), 4, DateTime.UtcNow).Value;
+        _reviewRepository.AddReview(saved);
+        await DbContext.SaveChangesAsync();
+
+        var pending = RoomReview.Create(roomId, Guid.NewGuid(), new Comment("P", "C"), 2, DateTime.UtcNow).Value;
+        var pendingOtherRoom =
+            RoomReview.Create(Guid.NewGuid(), Guid.NewGuid(), new Comment("O", "C"), 1, DateTime.UtcNow).Value;
+        _reviewRepository.AddReview(pending);
+        _reviewRepository.AddReview(pendingOtherRoom);
+
+        // Act
+        var result = await _reviewRepository.GetRoomReviews(roomId);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Select(r => r.Id).Should().BeEquivalentTo(new[] { saved.Id, pending.Id });
+    }
+
+    [Fact]
     public async Task GetUserReviews_ShouldReturnList_WhenReviewsExist()
     {
         // Arrange
         var userId = Guid.NewGuid();
-        var review1 = RoomReview.Create(Guid.NewGuid(), userId, new Comment("U1", "C1"), 3, DateTime.UtcNow);
+        var review1 = RoomReview.Create(Guid.NewGuid(), userId, new Comment("U1", "C1"), 3, DateTime.UtcNow).Value;
 
         _reviewRepository.AddReview(review1);
         await DbContext.SaveChangesAsync();
