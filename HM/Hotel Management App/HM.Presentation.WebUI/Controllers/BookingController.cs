@@ -1,6 +1,7 @@
 ﻿using HM.Application.Bookings.CreateBookingForGuest;
 using HM.Application.Rooms.FindBestRoom;
 using HM.Domain.Abstractions;
+using HM.Domain.Shared;
 using HM.Presentation.WebUI.ViewModels;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -25,7 +26,8 @@ public class BookingController : Controller
         return View(new SearchRoomViewModel
         {
             StartDate = _time.HotelToday,
-            EndDate = _time.HotelToday.AddDays(1)
+            EndDate = _time.HotelToday.AddDays(1),
+            Currency = Currency.Ron.Code
         });
     }
 
@@ -35,13 +37,24 @@ public class BookingController : Controller
     {
         // [Required] makes ModelState invalid when a value is missing; the pattern only extracts the values
         if (!ModelState.IsValid ||
-            model is not { StartDate: { } startDate, EndDate: { } endDate, RoomType: { } roomType })
+            model is not
+            {
+                StartDate: { } startDate, EndDate: { } endDate, RoomType: { } roomType, Currency: { } currencyCode
+            })
             return View("Index", model);
+
+        var currency = Currency.All.FirstOrDefault(c => c.Code == currencyCode);
+        if (currency is null)
+        {
+            ModelState.AddModelError(nameof(model.Currency), "Unknown currency.");
+            return View("Index", model);
+        }
 
         var query = new FindBestRoomQuery(
             startDate,
             endDate,
             roomType,
+            currency,
             model.SelectedFeatures);
 
         var result = await _mediator.Send(query);

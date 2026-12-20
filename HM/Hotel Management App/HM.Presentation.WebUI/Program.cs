@@ -18,7 +18,12 @@ var app = builder.Build();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
+    // Unhandled exceptions show the developer exception page, which ASP.NET Core adds in Development.
     app.ApplyMigrations();
+}
+else
+{
+    // Everywhere else, a failed request shows the error page instead of an empty 500 response.
     app.UseExceptionHandler("/Home/Error");
 }
 

@@ -37,9 +37,11 @@ internal sealed class FindBestRoomQueryHandler : IQueryHandler<FindBestRoomQuery
                         b.Duration.End > dateRange.Start)
             .Select(b => b.RoomId);
 
+        // Only one currency, so that ordering by Price.Amount below compares like with like.
         var potentialRooms = await _context.Rooms
             .Where(r => r.Status != RoomStatus.Maintanance &&
                         r.RoomType == request.RoomType &&
+                        r.Price.Currency == request.Currency &&
                         !overlappingBookingRoomIds.Contains(r.Id))
             .ToListAsync(cancellationToken);
 

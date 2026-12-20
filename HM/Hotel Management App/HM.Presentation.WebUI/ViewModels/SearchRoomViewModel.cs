@@ -9,6 +9,10 @@ public class SearchRoomViewModel
     [Required] public DateOnly? StartDate { get; set; }
     [Required] public DateOnly? EndDate { get; set; }
     [Required] public RoomType? RoomType { get; set; }
+
+    /// <summary>The ISO code of the currency whose prices are compared (one of <c>Currency.All</c>).</summary>
+    [Required] public string? Currency { get; set; }
+
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;

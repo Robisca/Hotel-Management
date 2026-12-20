@@ -25,13 +25,14 @@ public class BookingControllerTests : BaseWebUiTest
         return DateOnly.FromDateTime(DateTime.Today.AddDays(days));
     }
 
-    private async Task<Guid> CreateRoomAsync(RoomType type, int roomNumber, decimal price = 100)
+    private async Task<Guid> CreateRoomAsync(RoomType type, int roomNumber, decimal price = 100,
+        Currency? currency = null)
     {
         await Sender.Send(new AddRoomCommand(
             type,
             new RoomLocation(9, roomNumber),
             new List<Feature> { Feature.WiFi },
-            new Money(price, Currency.Usd)));
+            new Money(price, currency ?? Currency.Usd)));
 
         var room = await DbContext.Rooms.AsNoTracking().FirstAsync(r => r.Location.RoomNumber == roomNumber);
         return room.Id;
@@ -56,6 +57,7 @@ public class BookingControllerTests : BaseWebUiTest
     {
         var form = GuestForm("search@test.com", start, end);
         form["RoomType"] = type.ToString();
+        form["Currency"] = "USD";
         return form;
     }
 
@@ -149,6 +151,40 @@ public class BookingControllerTests : BaseWebUiTest
         // Assert
         status.Should().Be(HttpStatusCode.OK);
         html.Should().Contain("action=\"/Booking/Search\"");
+        html.Should().NotContain("Confirm Your Stay");
+    }
+
+    [Fact]
+    public async Task Search_Should_OfferCheapestRoomInChosenCurrency_IgnoringOtherCurrencies()
+    {
+        // Arrange - the RON room has the lower number, but RON and USD amounts cannot be compared
+        await CreateRoomAsync(RoomType.Double, 911, 100, Currency.Ron);
+        var usdRoomId = await CreateRoomAsync(RoomType.Double, 912, 300);
+
+        // Act
+        var (status, html) = await PostFormAsync("/Booking/Search",
+            SearchForm(RoomType.Double, DaysFromToday(10), DaysFromToday(12)));
+
+        // Assert
+        status.Should().Be(HttpStatusCode.OK);
+        html.Should().Contain("Confirm Your Stay");
+        html.Should().Contain(usdRoomId.ToString());
+    }
+
+    [Fact]
+    public async Task Search_Should_StayOnSearchPage_When_CurrencyIsUnknown()
+    {
+        // Arrange
+        await CreateRoomAsync(RoomType.Suite, 913);
+        var form = SearchForm(RoomType.Suite, DaysFromToday(10), DaysFromToday(12));
+        form["Currency"] = "XYZ";
+
+        // Act
+        var (status, html) = await PostFormAsync("/Booking/Search", form);
+
+        // Assert
+        status.Should().Be(HttpStatusCode.OK);
+        html.Should().Contain("Unknown currency.");
         html.Should().NotContain("Confirm Your Stay");
     }
 
