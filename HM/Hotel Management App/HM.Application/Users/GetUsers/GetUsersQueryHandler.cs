@@ -24,10 +24,12 @@ public class GetUsersQueryHandler : IQueryHandler<GetUsersQuery, Result<IReadOnl
         {
             if (!string.IsNullOrWhiteSpace(request.Filter.SearchTerm))
             {
+                // The email is stored as the part before the @ and the domain: search the whole address, so that
+                // "ion@gmail.com" (or just "gmail") finds the user too.
                 usersQuery = usersQuery.Where(u =>
                     u.Name.FirstName.Contains(request.Filter.SearchTerm) ||
                     u.Name.LastName.Contains(request.Filter.SearchTerm) ||
-                    u.Contact.Email.Value.Contains(request.Filter.SearchTerm) ||
+                    (u.Contact.Email.Value + "@" + u.Contact.Email.Domain).Contains(request.Filter.SearchTerm) ||
                     u.Contact.PhoneNumber.Value.Contains(request.Filter.SearchTerm));
             }
 

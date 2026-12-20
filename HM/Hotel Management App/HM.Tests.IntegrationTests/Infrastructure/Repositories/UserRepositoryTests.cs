@@ -77,4 +77,24 @@ public class UserRepositoryTests : BaseIntegrationTest
         // Assert
         isUnique.Should().BeFalse();
     }
+
+    [Fact]
+    public async Task IsEmailUniqueAsync_ShouldReturnTrue_WhenOnlyThePartBeforeTheAtMatches()
+    {
+        // Arrange
+        var user = User.Create(
+            new Name("Ion", "Popescu"),
+            new ContactInfo(Email.Create("ion@gmail.com").Value, PhoneNumber.Create("222222222", "+1").Value),
+            new DateOnly(2000, 1, 1),
+            DateOnly.FromDateTime(DateTime.Today)).Value;
+
+        _userRepository.Add(user);
+        await DbContext.SaveChangesAsync();
+
+        // Act
+        var isUnique = await _userRepository.IsEmailUniqueAsync(Email.Create("ion@yahoo.com").Value);
+
+        // Assert
+        isUnique.Should().BeTrue();
+    }
 }

@@ -66,6 +66,29 @@ public class GetUsersQueryHandlerTests
         result.Value.First().FirstName.Should().Be("John");
     }
 
+    [Theory]
+    [InlineData("ion@gmail.com")]
+    [InlineData("gmail")]
+    public async Task Handle_Should_FindUser_When_SearchingByEmailAddressOrDomain(string searchTerm)
+    {
+        // Arrange
+        var users = new List<User>
+        {
+            CreateUser("Ion", "Popescu", "ion@gmail.com"),
+            CreateUser("Ion", "Ionescu", "ion@yahoo.com")
+        };
+        _contextMock.Setup(x => x.Users).Returns(MockDbSetHelper.GetQueryableMockDbSet(users));
+
+        var query = new GetUsersQuery(new UserFilter(searchTerm, null, null));
+
+        // Act
+        var result = await _handler.Handle(query, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().ContainSingle().Which.LastName.Should().Be("Popescu");
+    }
+
     [Fact]
     public async Task Handle_Should_ReturnPagedUsers_When_PaginationProvided()
     {
