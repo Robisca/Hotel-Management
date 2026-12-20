@@ -1,5 +1,6 @@
 ﻿using HM.Application.Abstractions.Messaging;
 using HM.Domain.Abstractions;
+using HM.Domain.Bookings;
 using HM.Domain.Bookings.Abstractions;
 
 namespace HM.Application.Bookings.CheckInGuest;
@@ -25,7 +26,11 @@ internal sealed class CheckInGuestCommandHandler : ICommandHandler<CheckInGuestC
 
         var booking = bookingResult.Value;
 
-        var result = booking.CheckIn(_time.NowUtc);
+        // Checked before CheckIn changes the booking, so a refused check-in leaves nothing to undo.
+        if (await _bookingRepository.IsRoomOccupiedByAnotherGuestAsync(booking, cancellationToken))
+            return Result.Failure(BookingErrors.RoomStillOccupied);
+
+        var result = booking.CheckIn(_time.NowUtc, _time.HotelToday);
 
         if (result.IsFailure)
             return Result.Failure(result.Error);

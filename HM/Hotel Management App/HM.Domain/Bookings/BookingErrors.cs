@@ -27,6 +27,14 @@ public class BookingErrors
         "Booking.AlreadyStarted",
         "The booking has already started.");
 
+    public static Error CheckInBeforeStart = new(
+        "Booking.CheckInBeforeStart",
+        "The guest cannot check in before the start date of the booking.");
+
+    public static Error RoomStillOccupied = new(
+        "Booking.RoomStillOccupied",
+        "Another guest is still checked in to this room. They must check out first.");
+
     public static Error CanNotBookInThePast = new(
         "Booking.CanNotBookInThePast",
         "You cannot create a booking with date range in the past. The booking date must be in the future.");

@@ -71,4 +71,16 @@ internal sealed class BookingRepository : IBookingRepository
 
         return Result.Success(isOverlapping);
     }
+
+    public Task<bool> IsRoomOccupiedByAnotherGuestAsync(Booking booking,
+        CancellationToken cancellationToken = default)
+    {
+        // The bookings are the source of truth here, not Room.Status: that is a single summary value
+        // that other bookings' events can change (e.g. cancelling any booking resets the room to Available).
+        return _dbContext.Bookings.AnyAsync(
+            b => b.RoomId == booking.RoomId &&
+                 b.Id != booking.Id &&
+                 b.Status == BookingStatus.CheckedIn,
+            cancellationToken);
+    }
 }

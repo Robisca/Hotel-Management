@@ -31,6 +31,7 @@ public class UserCreationSteps
         _userCreationService = new UserCreationService(_timeMock.Object, _userRepositoryMock.Object);
 
         _timeMock.Setup(t => t.NowUtc).Returns(new DateTime(2023, 1, 1));
+        _timeMock.Setup(t => t.HotelToday).Returns(DateOnly.FromDateTime(new DateTime(2023, 1, 1)));
     }
 
     [Given("I have valid user data")]

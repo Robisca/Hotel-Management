@@ -91,6 +91,7 @@ internal sealed class CreateBookingForGuestCommandHandler : ICommandHandler<Crea
             userId,
             dateRange,
             _time.NowUtc,
+            _time.HotelToday,
             priceDetails.TotalPrice);
         if (bookingResult.IsFailure) return Result.Failure<Guid>(bookingResult.Error);
 

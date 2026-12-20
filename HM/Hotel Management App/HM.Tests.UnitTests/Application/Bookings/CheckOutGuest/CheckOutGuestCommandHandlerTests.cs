@@ -34,12 +34,13 @@ public class CheckOutGuestCommandHandlerTests
         var command = new CheckOutGuestCommand(Guid.NewGuid());
         var now = DateTime.UtcNow;
         _timeMock.Setup(x => x.NowUtc).Returns(now);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(now));
 
         var booking = Booking.Reserve(Guid.NewGuid(), Guid.NewGuid(),
             DateRange.Create(new DateOnly(2023, 1, 1), new DateOnly(2023, 1, 2)).Value,
-            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2022, 12, 1), // reserved before the stay
             new Money(100, Currency.Usd)).Value;
-        booking.CheckIn(now.AddDays(-1)); // Status CheckedIn
+        booking.CheckIn(now.AddDays(-1), DateOnly.FromDateTime(now.AddDays(-1))); // Status CheckedIn
 
         _bookingRepositoryMock.Setup(x => x.GetByIdAsync(command.BookingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(booking));
@@ -61,7 +62,7 @@ public class CheckOutGuestCommandHandlerTests
         var command = new CheckOutGuestCommand(Guid.NewGuid());
         var booking = Booking.Reserve(Guid.NewGuid(), Guid.NewGuid(),
             DateRange.Create(new DateOnly(2023, 1, 1), new DateOnly(2023, 1, 2)).Value,
-            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2022, 12, 1), // reserved before the stay
             new Money(100, Currency.Usd)).Value;
         // Status Reserved (Not CheckedIn)
 

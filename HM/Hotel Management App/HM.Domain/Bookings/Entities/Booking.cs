@@ -34,16 +34,21 @@ public sealed class Booking : Entity
     /// <param name="roomId">The ID of the room being booked.</param>
     /// <param name="userId">The ID of the user booking the room.</param>
     /// <param name="duration">The duration of the stay.</param>
-    /// <param name="utcNow">The booking creation timestamp.</param>
+    /// <param name="utcNow">The booking creation timestamp, in UTC.</param>
+    /// <param name="hotelToday">
+    ///     Today's date in the hotel's time zone (<see cref="ITime.HotelToday" />). The stay's dates are days of the
+    ///     hotel's calendar, so they are compared with this, not with the date of <paramref name="utcNow" />.
+    /// </param>
     /// <param name="price">The total price for the booking.</param>
     /// <returns>
     ///     The freshly created booking with Reserved status, or <see cref="BookingErrors.CanNotBookInThePast" />
-    ///     if the stay starts before the day of <paramref name="utcNow" />.
+    ///     if the stay starts before <paramref name="hotelToday" />.
     /// </returns>
-    public static Result<Booking> Reserve(Guid roomId, Guid userId, DateRange duration, DateTime utcNow, Money price)
+    public static Result<Booking> Reserve(Guid roomId, Guid userId, DateRange duration, DateTime utcNow,
+        DateOnly hotelToday, Money price)
     {
         // Checked here, not in the command handlers, so every way of creating a booking (WPF, web, ...) enforces it.
-        if (duration.Start < DateOnly.FromDateTime(utcNow))
+        if (duration.Start < hotelToday)
             return Result.Failure<Booking>(BookingErrors.CanNotBookInThePast);
 
         var booking = new Booking(
@@ -62,13 +67,25 @@ public sealed class Booking : Entity
 
     /// <summary>
     ///     Updates Status to BookingStatus.CheckedIn.
+    ///     Whether the room is still occupied by another guest is not known here: callers must check it.
     /// </summary>
-    /// <param name="checkInUtc">The time when the check in occurred.</param>
-    /// <returns>Result indicating success or failure.</returns>
-    public Result CheckIn(DateTime checkInUtc)
+    /// <param name="checkInUtc">The time when the check in occurred, in UTC.</param>
+    /// <param name="hotelToday">
+    ///     Today's date in the hotel's time zone (<see cref="ITime.HotelToday" />), compared with the start date.
+    /// </param>
+    /// <returns>
+    ///     Success, <see cref="BookingErrors.NotReserved" /> if the booking is not reserved, or
+    ///     <see cref="BookingErrors.CheckInBeforeStart" /> if <paramref name="hotelToday" /> is before the start date.
+    /// </returns>
+    public Result CheckIn(DateTime checkInUtc, DateOnly hotelToday)
     {
         if (Status != BookingStatus.Reserved)
             return Result.Failure(BookingErrors.NotReserved);
+
+        // Any time on the start date is fine, which already allows checking in before the usual hour.
+        // The evening before is not: that is the day before the stay, i.e. an extra night.
+        if (hotelToday < Duration.Start)
+            return Result.Failure(BookingErrors.CheckInBeforeStart);
 
         Status = BookingStatus.CheckedIn;
         CheckedInOnUtc = checkInUtc;

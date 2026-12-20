@@ -22,7 +22,8 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        services.AddSingleton<ITime, Time>();
+        // Resolved here so that an unknown time zone id fails at startup, not at the first booking.
+        services.AddSingleton<ITime>(new Time(GetHotelTimeZone(configuration), TimeProvider.System));
 
         services.AddDbContext<ApplicationDbContext>(options =>
         {
@@ -39,5 +40,19 @@ public static class DependencyInjection
         services.AddScoped<IReviewRepository, ReviewRepository>();
 
         return services;
+    }
+
+    /// <summary>
+    ///     The hotel's time zone, from the "Hotel:TimeZone" setting (an IANA or Windows id, e.g. "Europe/Bucharest"),
+    ///     or the machine's local time zone if it is not set. Set it wherever the machine's zone is not the hotel's,
+    ///     e.g. in a container, which usually runs in UTC.
+    /// </summary>
+    private static TimeZoneInfo GetHotelTimeZone(IConfiguration configuration)
+    {
+        var timeZoneId = configuration["Hotel:TimeZone"];
+
+        return string.IsNullOrWhiteSpace(timeZoneId)
+            ? TimeZoneInfo.Local
+            : TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
     }
 }

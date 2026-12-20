@@ -61,6 +61,7 @@ public class CreateBookingForGuestCommandHandlerTests
         var totalPrice = new Money(200, Currency.Usd);
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         // User not found
         _userRepositoryMock
@@ -119,6 +120,7 @@ public class CreateBookingForGuestCommandHandlerTests
             DateOnly.FromDateTime(DateTime.UtcNow)).Value;
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         // User found
         _userRepositoryMock
@@ -160,6 +162,7 @@ public class CreateBookingForGuestCommandHandlerTests
         var room = CreateRoom();
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         // User not found (irrelevant to overlap, but needed for flow)
         _userRepositoryMock
@@ -199,6 +202,7 @@ public class CreateBookingForGuestCommandHandlerTests
         var totalPrice = new Money(300, Currency.Usd);
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         _userRepositoryMock
             .Setup(x => x.GetByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
@@ -317,6 +321,7 @@ public class CreateBookingForGuestCommandHandlerTests
         var totalPrice = new Money(200, Currency.Usd);
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         _userRepositoryMock
             .Setup(x => x.GetByEmailAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))

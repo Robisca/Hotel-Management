@@ -34,12 +34,14 @@ public class CheckInGuestCommandHandlerTests
         var command = new CheckInGuestCommand(Guid.NewGuid());
         var now = DateTime.UtcNow;
         _timeMock.Setup(x => x.NowUtc).Returns(now);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(now));
 
         var booking = Booking.Reserve(
             Guid.NewGuid(),
             Guid.NewGuid(),
             DateRange.Create(DateOnly.FromDateTime(now), DateOnly.FromDateTime(now.AddDays(1))).Value,
             now.AddDays(-1),
+            DateOnly.FromDateTime(now.AddDays(-1)),
             new Money(100, Currency.Usd)).Value; // Status is Reserved
 
         _bookingRepositoryMock.Setup(x => x.GetByIdAsync(command.BookingId, It.IsAny<CancellationToken>()))
@@ -53,6 +55,68 @@ public class CheckInGuestCommandHandlerTests
         booking.Status.Should().Be(BookingStatus.CheckedIn);
         booking.CheckedInOnUtc.Should().Be(now);
         _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Handle_Should_CheckIn_On_StartDate_When_ItIsAfterMidnightAtTheHotelButNotYetInUtc()
+    {
+        // Arrange: a hotel at UTC+2, at 00:30 on Dec 21 (its time), which is still Dec 20 in UTC.
+        var command = new CheckInGuestCommand(Guid.NewGuid());
+        var nowUtc = new DateTime(2026, 12, 20, 22, 30, 0, DateTimeKind.Utc);
+        var hotelToday = new DateOnly(2026, 12, 21);
+        _timeMock.Setup(x => x.NowUtc).Returns(nowUtc);
+        _timeMock.Setup(x => x.HotelToday).Returns(hotelToday);
+
+        var booking = Booking.Reserve(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DateRange.Create(hotelToday, hotelToday.AddDays(2)).Value,
+            new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc),
+            new DateOnly(2026, 12, 1),
+            new Money(100, Currency.Usd)).Value;
+
+        _bookingRepositoryMock.Setup(x => x.GetByIdAsync(command.BookingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(booking));
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue();
+        booking.CheckedInOnUtc.Should().Be(nowUtc);
+    }
+
+    [Fact]
+    public async Task Handle_Should_ReturnFailure_When_AnotherGuestIsStillCheckedIn()
+    {
+        // Arrange
+        var command = new CheckInGuestCommand(Guid.NewGuid());
+        var now = DateTime.UtcNow;
+        _timeMock.Setup(x => x.NowUtc).Returns(now);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(now));
+
+        var booking = Booking.Reserve(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            DateRange.Create(DateOnly.FromDateTime(now), DateOnly.FromDateTime(now.AddDays(1))).Value,
+            now.AddDays(-1),
+            DateOnly.FromDateTime(now.AddDays(-1)),
+            new Money(100, Currency.Usd)).Value;
+
+        _bookingRepositoryMock.Setup(x => x.GetByIdAsync(command.BookingId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(Result.Success(booking));
+        _bookingRepositoryMock
+            .Setup(x => x.IsRoomOccupiedByAnotherGuestAsync(booking, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+
+        // Act
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Should().Be(BookingErrors.RoomStillOccupied);
+        booking.Status.Should().Be(BookingStatus.Reserved);
+        _unitOfWorkMock.Verify(x => x.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -78,9 +142,9 @@ public class CheckInGuestCommandHandlerTests
         var command = new CheckInGuestCommand(Guid.NewGuid());
         var booking = Booking.Reserve(Guid.NewGuid(), Guid.NewGuid(),
             DateRange.Create(new DateOnly(2023, 1, 1), new DateOnly(2023, 1, 2)).Value,
-            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2022, 12, 1), // reserved before the stay
             new Money(100, Currency.Usd)).Value;
-        booking.CheckIn(DateTime.UtcNow); //Status CheckedIn
+        booking.CheckIn(DateTime.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow)); //Status CheckedIn
 
         _bookingRepositoryMock.Setup(x => x.GetByIdAsync(command.BookingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Result.Success(booking));

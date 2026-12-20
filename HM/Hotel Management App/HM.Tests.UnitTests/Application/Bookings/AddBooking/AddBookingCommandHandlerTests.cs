@@ -60,6 +60,7 @@ public class AddBookingCommandHandlerTests
             Guid.NewGuid());
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         // User Mock
         var user = User.Create(new Name("John", "Doe"),
@@ -149,6 +150,7 @@ public class AddBookingCommandHandlerTests
             Guid.NewGuid());
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         // Mocks for successful user/room fetch and no overlap
         _userRepositoryMock.Setup(x => x.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
@@ -296,6 +298,7 @@ public class AddBookingCommandHandlerTests
             Guid.NewGuid());
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         var user = User.Create(new Name("John", "Doe"),
             new ContactInfo(Email.Create("t@t.com").Value, PhoneNumber.Create("123", "+1").Value),

@@ -45,6 +45,7 @@ public class AddUserCommandHandlerTests
             new DateOnly(1990, 1, 1));
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         _userRepositoryMock
             .Setup(x => x.IsEmailUniqueAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))
@@ -75,6 +76,7 @@ public class AddUserCommandHandlerTests
             new DateOnly(1990, 1, 1));
 
         _timeMock.Setup(x => x.NowUtc).Returns(DateTime.UtcNow);
+        _timeMock.Setup(x => x.HotelToday).Returns(DateOnly.FromDateTime(DateTime.UtcNow));
 
         _userRepositoryMock
             .Setup(x => x.IsEmailUniqueAsync(It.IsAny<Email>(), It.IsAny<CancellationToken>()))

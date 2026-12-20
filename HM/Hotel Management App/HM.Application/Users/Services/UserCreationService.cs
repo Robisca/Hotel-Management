@@ -68,7 +68,7 @@ public class UserCreationService : IUserCreationService
 
         var contactInfo = new ContactInfo(email, phoneNumber);
 
-        var today = DateOnly.FromDateTime(_time.NowUtc);
+        var today = _time.HotelToday;
 
         return User.Create(name, contactInfo, dateOfBirth, today);
     }

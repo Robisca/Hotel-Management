@@ -76,12 +76,12 @@ public class AddReviewCommandHandlerTests
         var booking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(DateOnly.FromDateTime(DateTime.Today.AddDays(-5)),
                 DateOnly.FromDateTime(DateTime.Today.AddDays(-2))).Value,
-            DateTime.UtcNow.AddDays(-10), // reserved before the stay
+            DateTime.UtcNow.AddDays(-10), DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)), // reserved before the stay
             new Money(100, Currency.Usd)).Value;
 
         // booking.Confirm(DateTime.UtcNow); // Method does not exist
-        booking.CheckIn(DateTime.UtcNow);
-        booking.CheckIn(DateTime.UtcNow);
+        booking.CheckIn(DateTime.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow));
+        booking.CheckIn(DateTime.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow));
         booking.CheckOut(DateTime.UtcNow);
 
         var bookings = new List<Booking> { booking };
@@ -162,7 +162,7 @@ public class AddReviewCommandHandlerTests
 
         var booking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(DateOnly.FromDateTime(DateTime.Today), DateOnly.FromDateTime(DateTime.Today.AddDays(1)))
-                .Value, DateTime.UtcNow, new Money(100, Currency.Usd)).Value;
+                .Value, DateTime.UtcNow, DateOnly.FromDateTime(DateTime.Today), new Money(100, Currency.Usd)).Value;
 
         _contextMock.Setup(c => c.Users).Returns(MockDbSetHelper.GetQueryableMockDbSet(new List<User> { user }));
         _contextMock.Setup(c => c.Rooms).Returns(MockDbSetHelper.GetQueryableMockDbSet(new List<Room> { room }));
@@ -292,15 +292,16 @@ public class AddReviewCommandHandlerTests
 
     private static Booking CreateReservedBooking(Guid roomId, Guid userId, int startsInDays)
     {
-        var start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(startsInDays);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var start = today.AddDays(startsInDays);
         return Booking.Reserve(roomId, userId, DateRange.Create(start, start.AddDays(1)).Value, DateTime.UtcNow,
-            new Money(100, Currency.Usd)).Value;
+            today, new Money(100, Currency.Usd)).Value;
     }
 
     private static Booking CreateCompletedBooking(Guid roomId, Guid userId)
     {
         var booking = CreateReservedBooking(roomId, userId, 0);
-        booking.CheckIn(DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        booking.CheckIn(DateTime.UtcNow, DateOnly.FromDateTime(DateTime.UtcNow)).IsSuccess.Should().BeTrue();
         booking.CheckOut(DateTime.UtcNow).IsSuccess.Should().BeTrue();
         return booking;
     }

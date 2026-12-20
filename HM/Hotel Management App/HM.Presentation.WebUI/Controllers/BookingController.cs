@@ -1,5 +1,6 @@
 ﻿using HM.Application.Bookings.CreateBookingForGuest;
 using HM.Application.Rooms.FindBestRoom;
+using HM.Domain.Abstractions;
 using HM.Presentation.WebUI.ViewModels;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -9,19 +10,22 @@ namespace HM.Presentation.WebUI.Controllers;
 public class BookingController : Controller
 {
     private readonly IMediator _mediator;
+    private readonly ITime _time;
 
-    public BookingController(IMediator mediator)
+    public BookingController(IMediator mediator, ITime time)
     {
         _mediator = mediator;
+        _time = time;
     }
 
     // GET
     public IActionResult Index()
     {
+        // The hotel's today, not the server's: in a container the server usually runs in UTC.
         return View(new SearchRoomViewModel
         {
-            StartDate = DateOnly.FromDateTime(DateTime.Today),
-            EndDate = DateOnly.FromDateTime(DateTime.Today.AddDays(1))
+            StartDate = _time.HotelToday,
+            EndDate = _time.HotelToday.AddDays(1)
         });
     }
 

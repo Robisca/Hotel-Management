@@ -43,14 +43,14 @@ public class GetAllBookingsQueryHandlerTests
         // Bookings
         var activeBooking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(new DateOnly(2023, 1, 1), new DateOnly(2023, 1, 5)).Value,
-            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2022, 12, 1), // reserved before the stay
             new Money(400, Currency.Usd)).Value;
 
         var completedBooking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(new DateOnly(2022, 1, 1), new DateOnly(2022, 1, 5)).Value,
-            new DateTime(2021, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2021, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2021, 12, 1), // reserved before the stay
             new Money(400, Currency.Usd)).Value;
-        completedBooking.CheckIn(DateTime.UtcNow.AddYears(-1));
+        completedBooking.CheckIn(DateTime.UtcNow.AddYears(-1), DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-1)));
         completedBooking.CheckOut(DateTime.UtcNow.AddYears(-1)); // Status Completed
 
         var bookings = new List<Booking> { activeBooking, completedBooking };
@@ -86,13 +86,13 @@ public class GetAllBookingsQueryHandlerTests
 
         var activeBooking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(new DateOnly(2023, 1, 1), new DateOnly(2023, 1, 5)).Value,
-            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2022, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2022, 12, 1), // reserved before the stay
             new Money(400, Currency.Usd)).Value;
         var completedBooking = Booking.Reserve(room.Id, user.Id,
             DateRange.Create(new DateOnly(2022, 1, 1), new DateOnly(2022, 1, 5)).Value,
-            new DateTime(2021, 12, 1, 0, 0, 0, DateTimeKind.Utc), // reserved before the stay
+            new DateTime(2021, 12, 1, 0, 0, 0, DateTimeKind.Utc), new DateOnly(2021, 12, 1), // reserved before the stay
             new Money(400, Currency.Usd)).Value;
-        completedBooking.CheckIn(DateTime.UtcNow.AddYears(-1));
+        completedBooking.CheckIn(DateTime.UtcNow.AddYears(-1), DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-1)));
         completedBooking.CheckOut(DateTime.UtcNow.AddYears(-1));
 
         var bookings = new List<Booking> { activeBooking, completedBooking };

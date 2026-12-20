@@ -33,4 +33,12 @@ public interface IBookingRepository
         Room room,
         DateRange duration,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    ///     Checks if another booking of the same room is currently checked in, i.e. its guest has not checked out.
+    /// </summary>
+    /// <param name="booking">The booking about to be checked in. It is not counted itself.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>True if another guest is still checked in to the room, False otherwise.</returns>
+    Task<bool> IsRoomOccupiedByAnotherGuestAsync(Booking booking, CancellationToken cancellationToken = default);
 }

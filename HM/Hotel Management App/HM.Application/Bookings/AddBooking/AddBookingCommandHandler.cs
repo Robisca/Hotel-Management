@@ -78,6 +78,7 @@ internal sealed class AddBookingCommandHandler : ICommandHandler<AddBookingComma
             user.Id,
             dateRange,
             _time.NowUtc,
+            _time.HotelToday,
             priceDetails.TotalPrice);
         if (bookingResult.IsFailure)
             return Result.Failure<Guid>(bookingResult.Error);
